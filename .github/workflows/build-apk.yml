@@ -32,19 +32,22 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK (build-tools untuk apksigner + zipalign)
-        uses: android-actions/setup-android@v3
-
-      - name: Install build-tools
+      - name: Install Android build-tools (tanpa setup-android, SDK sudah ada di runner)
         run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          yes | sdkmanager --licenses || true
           sdkmanager "build-tools;34.0.0" "platform-tools"
           echo "$ANDROID_HOME/build-tools/34.0.0" >> $GITHUB_PATH
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          zipalign -v || true
+          apksigner --version || true
 
       - name: Download base APK (LuvHub v2.2.1)
         run: |
           # Base APK disimpan sebagai Release asset tag "base-v2.2.1" di repo ini.
           # Kalau belum ada, upload dulu file GTA_V_MOD_v2.2.1_by_luvhub_116_541x.zip
-          # sebagai asset di Release "base-v2.2.1", atau ganti URL di bawah.
+          # (rename jadi .apk) sebagai asset di Release "base-v2.2.1".
           BASE_URL="https://github.com/Arkael-Dev/Arkael-GTA-5-Android/releases/download/base-v2.2.1/GTA_V_MOD_v2.2.1_by_luvhub.apk"
           curl -sSL -o base.apk "$BASE_URL"
           ls -lh base.apk
@@ -65,7 +68,6 @@ jobs:
           # Build ZIP mentah (tanpa META-INF lama)
           rm -rf apk-extract/META-INF
           cd apk-extract
-          # .so disimpan tanpa kompresi (syarat Android), sisanya deflate
           python3 - <<'PY'
           import os, zipfile
           files=[]
@@ -82,7 +84,7 @@ jobs:
           print('unsigned APK built')
           PY
           cd ..
-          # zipalign (wajib sebelum sign v2)
+          # zipalign (wajib sebelum sign v2, supaya native lib bisa diekstrak)
           zipalign -f -p 4 arkael-unsigned.apk arkael-aligned.apk
           # Generate debug keystore otomatis (tanpa secret, key dibuat di runner)
           keytool -genkeypair -v -keystore arkael-debug.keystore \
