@@ -234,6 +234,11 @@ def main():
     man = os.path.join(ext, "AndroidManifest.xml")
     n = patch_axml_package(man, "com.luvhub.gtavmod", "com.arkael.gta5")
     print(f"manifest package patched: {n}")
+    # 4b. Manifest: Application class + overlay label must match the renamed DEX classes,
+    # or the app crashes on launch (ClassNotFoundException).
+    n2 = patch_axml_package(man, "com.thegwchr.fuzzy.LuvHubApplication", "com.thegwchr.fuzzy.ArkaelApplication")
+    n3 = patch_axml_package(man, "GTA V In-Game LuvHub Overlay", "GTA V In-Game Arkael Overlay")
+    print(f"manifest Application class patched: {n2}, overlay label patched: {n3}")
 
     # 5. Verify
     out = subprocess.run(["strings", dex], capture_output=True, text=True).stdout
