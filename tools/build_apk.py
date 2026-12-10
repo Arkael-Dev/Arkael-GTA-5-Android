@@ -119,8 +119,16 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--keydir", default="keys")
     args = ap.parse_args()
-    build_apk(args.extract_dir, args.out)
-    jar_sign(args.out, args.keydir)
+    unsigned = args.out + ".unsigned"
+    aligned = args.out + ".aligned"
+    build_apk(args.extract_dir, unsigned)
+    # zipalign BEFORE signing (page-align .so so native libs extract)
+    import zipalign as _za
+    import subprocess, sys
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "zipalign.py"), unsigned, aligned], check=True)
+    jar_sign(aligned, args.keydir)
+    os.replace(aligned, args.out)
+    os.remove(unsigned)
     # Verify: list + check zip integrity
     with zipfile.ZipFile(args.out, "r") as z:
         bad = z.testzip()
@@ -129,6 +137,10 @@ def main():
         for n in ["META-INF/MANIFEST.MF", "META-INF/CERT.SF", "META-INF/CERT.RSA",
                   "AndroidManifest.xml", "classes.dex", "assets/arkael.png"]:
             print(f"  {'OK' if n in z.namelist() else 'MISSING'}: {n}")
+        for info in z.infolist():
+            if info.filename.endswith(".so"):
+                data_off = info.header_offset + 30 + len(info.filename.encode()) + len(info.extra)
+                print(f"  .so aligned: {info.filename} data_off%4096={data_off % 4096}")
 
 
 if __name__ == "__main__":
