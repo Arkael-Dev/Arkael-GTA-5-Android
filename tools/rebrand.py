@@ -61,15 +61,48 @@ def fix_dex_header(data):
     struct.pack_into("<I", data, 8, chk)
 
 
+def _mutf8(b):
+    # DEX string_ids sort by modified UTF-8 bytes (NUL -> 0xC0 0x80).
+    return b.replace(b"\x00", b"\xc0\x80")
+
+
+def _dex_strings_sorted(data, string_ids_size, string_ids_off):
+    """Check string_ids are in MUTF-8 sorted order. Returns list of
+    violating adjacent index pairs (i, i+1)."""
+    def get_str(idx):
+        so = struct.unpack_from("<I", data, string_ids_off + idx * 4)[0]
+        ln, ll = read_uleb128(data, so)
+        st = so + ll
+        en = data.index(0, st)
+        return bytes(data[st:en])
+    viol = []
+    prev = get_str(0)
+    for idx in range(1, string_ids_size):
+        cur = get_str(idx)
+        if _mutf8(prev) > _mutf8(cur):
+            viol.append((idx - 1, idx))
+        prev = cur
+    return viol
+
+
 def patch_dex_string_data(dex_path, replacements):
     """Replace substrings inside DEX string_data entries.
 
-    replacements: list of (old_bytes, new_bytes). Handles both same-length
-    and shorter replacements (updates ULEB128 length, pads to keep entry size).
+    ONLY same-length replacements (DEX string_data must stay tightly packed,
+    no padding gaps, or the verifier rejects the file). AND only renames
+    that keep string_ids in sorted order are kept: renaming e.g. 'LuvHub'
+    to 'Arkael' can move a string earlier in sort order ('A' < 'L'), which
+    the verifier also rejects ('Out-of-order string_ids'). Renames that
+    would break sorting are reverted, so the DEX stays valid. Returns
+    (patched_count, skipped_count).
     """
     data = bytearray(open(dex_path, "rb").read())
     string_ids_size = struct.unpack_from("<I", data, 56)[0]
     string_ids_off = struct.unpack_from("<I", data, 60)[0]
+    for old_b, new_b in replacements:
+        assert len(old_b) == len(new_b), f"replacement must be same length: {old_b!r} -> {new_b!r}"
+    # Apply renames, remembering originals so violating ones can be reverted.
+    originals = {}
     patched = 0
     for idx in range(string_ids_size):
         str_off = struct.unpack_from("<I", data, string_ids_off + idx * 4)[0]
@@ -82,20 +115,38 @@ def patch_dex_string_data(dex_path, replacements):
             if old_b in new_raw:
                 new_raw = new_raw.replace(old_b, new_b)
         if new_raw != raw:
-            assert len(new_raw) <= len(raw), f"replacement grew: {raw[:50]!r}"
-            delta = len(raw) - len(new_raw)
-            new_len = length - delta
-            new_llen = encode_uleb128(new_len)
-            old_total = llen + len(raw) + 1
-            new_total = len(new_llen) + len(new_raw) + 1
-            assert new_total <= old_total, f"entry grew: {raw[:50]!r}"
-            entry = new_llen + new_raw + b"\x00"
-            entry += b"\x00" * (old_total - len(entry))
-            data[str_off : str_off + old_total] = entry
+            assert len(new_raw) == len(raw), f"length changed: {raw[:50]!r}"
+            originals[idx] = (str_off, raw)
+            data[start:end] = new_raw
             patched += 1
+    # Revert renames that break string_ids sort order, until sorted.
+    skipped = 0
+    while True:
+        viol = _dex_strings_sorted(data, string_ids_size, string_ids_off)
+        if not viol:
+            break
+        # Revert one renamed string involved in a violation (prefer the
+        # later index). If neither side was renamed, give up (should not
+        # happen on a valid input DEX).
+        reverted = False
+        for a, b in viol:
+            for idx in (b, a):
+                if idx in originals:
+                    str_off, raw = originals.pop(idx)
+                    length, llen = read_uleb128(data, str_off)
+                    start = str_off + llen
+                    end = data.index(0, start)
+                    data[start:end] = raw
+                    skipped += 1
+                    reverted = True
+                    break
+            if reverted:
+                break
+        if not reverted:
+            break
     fix_dex_header(data)
     open(dex_path, "wb").write(bytes(data))
-    return patched
+    return patched - skipped, skipped
 
 
 def patch_bytes_inplace(path, replacements):
@@ -202,22 +253,29 @@ def main():
     shutil.copy(args.logo, new_logo)
     print("logo: assets/luvhub.png -> assets/arkael.png")
 
-    # 2. DEX strings
+    # 2. DEX strings — SAME LENGTH ONLY (see patch_dex_string_data).
+    # "Luv Hub"/"LUV HUB" (7) get a trailing space to stay 7 chars.
+    # Package name NOT patched in DEX (would shorten strings and corrupt
+    # string_data); it is changed in manifest + .so only. Renames that
+    # would break string_ids sort order are automatically reverted.
     dex = os.path.join(ext, "classes.dex")
-    n = patch_dex_string_data(
+    n, n_skip = patch_dex_string_data(
         dex,
         [
             (b"LuvHub", b"Arkael"),
-            (b"Luv Hub", b"Arkael"),
+            (b"Luv Hub", b"Arkael "),
             (b"luvhub", b"arkael"),
             (b"LUVHUB", b"ARKAEL"),
             (b"Luvhub", b"Arkael"),
-            (b"com.luvhub.gtavmod", b"com.arkael.gta5"),
-            (b"com.arkael.gtavmod", b"com.arkael.gta5"),
-            (b"LUV HUB", b"ARKAEL"),
+            (b"LUV HUB", b"ARKAEL "),
         ],
     )
-    print(f"dex strings patched: {n}")
+    print(f"dex strings patched: {n} (skipped {n_skip} to keep string_ids sorted)")
+    # Did the Application class rename survive the sort check? The manifest
+    # must name the class that actually exists in the DEX.
+    dex_bytes = open(dex, "rb").read()
+    app_renamed = b"Lcom/thegwchr/fuzzy/ArkaelApplication;" in dex_bytes
+    print(f"Application class renamed in DEX: {app_renamed}")
 
     # 3. Native lib
     so = os.path.join(ext, "lib", "arm64-v8a", "libshv_ext.so")
@@ -234,15 +292,26 @@ def main():
     man = os.path.join(ext, "AndroidManifest.xml")
     n = patch_axml_package(man, "com.luvhub.gtavmod", "com.arkael.gta5")
     print(f"manifest package patched: {n}")
-    # 4b. Manifest: Application class + overlay label must match the renamed DEX classes,
-    # or the app crashes on launch (ClassNotFoundException).
-    n2 = patch_axml_package(man, "com.thegwchr.fuzzy.LuvHubApplication", "com.thegwchr.fuzzy.ArkaelApplication")
+    # 4b. Manifest: Application class must match the class that exists in
+    # the DEX. Only rename it if the DEX rename survived the sort check;
+    # otherwise keep LuvHubApplication (internal class name, not visible).
+    # The overlay label is a display string, always renamed.
+    if app_renamed:
+        n2 = patch_axml_package(man, "com.thegwchr.fuzzy.LuvHubApplication", "com.thegwchr.fuzzy.ArkaelApplication")
+    else:
+        n2 = 0
+        print("manifest Application class KEPT as LuvHubApplication (DEX rename would break string_ids order)")
     n3 = patch_axml_package(man, "GTA V In-Game LuvHub Overlay", "GTA V In-Game Arkael Overlay")
     print(f"manifest Application class patched: {n2}, overlay label patched: {n3}")
 
-    # 5. Verify
+    # 5. Verify (brand strings only; com.luvhub.gtavmod is intentionally
+    # left in DEX data-path strings — see patch_dex_string_data).
     out = subprocess.run(["strings", dex], capture_output=True, text=True).stdout
-    refs = [l for l in out.split("\n") if "luvhub" in l.lower() or "LuvHub" in l or "LUV HUB" in l or "LUVHUB" in l]
+    refs = [
+        l for l in out.split("\n")
+        if ("luvhub" in l.lower() or "LuvHub" in l or "LUV HUB" in l or "LUVHUB" in l)
+        and "com.luvhub.gtavmod" not in l
+    ]
     print(f"remaining luvhub refs in dex: {len(refs)}")
     for r in refs[:10]:
         print("  ", r)
