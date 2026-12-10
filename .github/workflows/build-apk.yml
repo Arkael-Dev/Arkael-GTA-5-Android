@@ -1,0 +1,110 @@
+name: Build Arkael GTA 5 APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version label (contoh: v2.2.1)"
+        required: false
+        default: "v2.2.1"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up JDK 17 (untuk keytool + apksigner)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK (build-tools untuk apksigner + zipalign)
+        uses: android-actions/setup-android@v3
+
+      - name: Install build-tools
+        run: |
+          sdkmanager "build-tools;34.0.0" "platform-tools"
+          echo "$ANDROID_HOME/build-tools/34.0.0" >> $GITHUB_PATH
+
+      - name: Download base APK (LuvHub v2.2.1)
+        run: |
+          # Base APK disimpan sebagai Release asset tag "base-v2.2.1" di repo ini.
+          # Kalau belum ada, upload dulu file GTA_V_MOD_v2.2.1_by_luvhub_116_541x.zip
+          # sebagai asset di Release "base-v2.2.1", atau ganti URL di bawah.
+          BASE_URL="https://github.com/Arkael-Dev/Arkael-GTA-5-Android/releases/download/base-v2.2.1/GTA_V_MOD_v2.2.1_by_luvhub.apk"
+          curl -sSL -o base.apk "$BASE_URL"
+          ls -lh base.apk
+          python3 -c "import zipfile; z=zipfile.ZipFile('base.apk'); print('base APK OK, entries:', len(z.namelist()))"
+
+      - name: Extract base APK
+        run: |
+          rm -rf apk-extract
+          mkdir -p apk-extract
+          python3 -c "import zipfile; zipfile.ZipFile('base.apk').extractall('apk-extract')"
+
+      - name: Rebrand ke Arkael
+        run: |
+          python3 tools/rebrand.py --extract-dir apk-extract --logo arkael-logo-1254.png
+
+      - name: Build APK (zipalign + sign v1/v2/v3, tanpa secret)
+        run: |
+          # Build ZIP mentah (tanpa META-INF lama)
+          rm -rf apk-extract/META-INF
+          cd apk-extract
+          # .so disimpan tanpa kompresi (syarat Android), sisanya deflate
+          python3 - <<'PY'
+          import os, zipfile
+          files=[]
+          for root, dirs, names in os.walk('.'):
+              for n in names:
+                  full=os.path.join(root,n)
+                  rel=os.path.relpath(full,'.').replace(os.sep,'/')
+                  files.append((full,rel))
+          files.sort(key=lambda x:x[1])
+          with zipfile.ZipFile('../arkael-unsigned.apk','w',zipfile.ZIP_DEFLATED) as z:
+              for full,rel in files:
+                  comp=zipfile.ZIP_STORED if rel.endswith('.so') else zipfile.ZIP_DEFLATED
+                  z.write(full,rel,compress_type=comp)
+          print('unsigned APK built')
+          PY
+          cd ..
+          # zipalign (wajib sebelum sign v2)
+          zipalign -f -p 4 arkael-unsigned.apk arkael-aligned.apk
+          # Generate debug keystore otomatis (tanpa secret, key dibuat di runner)
+          keytool -genkeypair -v -keystore arkael-debug.keystore \
+            -alias arkael -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass arkael123 -keypass arkael123 \
+            -dname "CN=Arkael GTA 5, O=Arkael, C=ID"
+          # Sign v1+v2+v3 (apksigner, ini yang bikin APK bisa di-install di Android modern)
+          apksigner sign --ks arkael-debug.keystore --ks-pass pass:arkael123 \
+            --key-pass pass:arkael123 --out Arkael-GTA-5-${{ inputs.version }}.apk arkael-aligned.apk
+          apksigner verify --verbose Arkael-GTA-5-${{ inputs.version }}.apk
+          ls -lh Arkael-GTA-5-*.apk
+
+      - name: Upload APK (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arkael-GTA-5-${{ inputs.version }}
+          path: Arkael-GTA-5-${{ inputs.version }}.apk
+          if-no-files-found: error
+
+      - name: Buat Release (kalau di-trigger dari tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Arkael-GTA-5-${{ inputs.version }}.apk
+          generate_release_notes: true
