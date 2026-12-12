@@ -70,12 +70,13 @@ RIFE_TOKEN="${RIFE_TOKEN:-}"
 RIFE_MODEL="${RIFE_MODEL:-v4.6}"
 RIFE_UPLOAD_WIFI_ONLY="${RIFE_UPLOAD_WIFI_ONLY:-1}"
 RIFE_LOCAL_FALLBACK="${RIFE_LOCAL_FALLBACK:-0}"
+RIFE_REQUIRE_CHARGING="${RIFE_REQUIRE_CHARGING:-1}"
 WATCH_DIRS="${RIFE_AUTO_WATCH_DIRS:-/storage/emulated/0/Movies/ScreenRecords /storage/emulated/0/Movies/ArkaelManager}"
 if [ -f "$CONF_FILE" ]; then
   # hanya baca baris KEY=VALUE yang dikenal (aman dari perintah lain)
   while IFS='=' read -r _k _v; do
     case "$_k" in
-      RIFE_VPS_URL|RIFE_TOKEN|RIFE_MODEL|RIFE_UPLOAD_WIFI_ONLY|RIFE_LOCAL_FALLBACK|RIFE_AUTO_WATCH_DIRS)
+      RIFE_VPS_URL|RIFE_TOKEN|RIFE_MODEL|RIFE_UPLOAD_WIFI_ONLY|RIFE_LOCAL_FALLBACK|RIFE_AUTO_WATCH_DIRS|RIFE_REQUIRE_CHARGING)
         eval "$_k=\"\$_v\"" ;;
     esac
   done < "$CONF_FILE"
@@ -348,7 +349,7 @@ while true; do
       continue
     fi
     # --- gate ---
-    if [ "$charging_ok" = "0" ]; then
+    if [ "$charging_ok" = "0" ] && [ "$RIFE_REQUIRE_CHARGING" != "0" ]; then
       log "Tunggu dicas: $f"
       continue
     fi

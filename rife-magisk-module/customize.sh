@@ -2,7 +2,7 @@
 # customize.sh — Arkael RIFE Auto v1.1 (jalan saat install modul di Magisk)
 # Variabel Magisk yang tersedia: $MODPATH, $ZIPFILE, $ARCH
 ui_print " "
-ui_print "- Arkael RIFE Auto v1.1"
+ui_print "- Arkael RIFE Auto v1.1.1"
 ui_print "- Upload rekaman GTA ke VPS RIFE (27fps -> 54fps)"
 ui_print "- Hasil diunduh otomatis sebagai *-54fps.mp4"
 ui_print "- Upload saat HP dicas, game tutup, dan WiFi"

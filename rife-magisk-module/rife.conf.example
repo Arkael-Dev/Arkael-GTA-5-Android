@@ -25,3 +25,7 @@ RIFE_UPLOAD_WIFI_ONLY=1
 # Fallback lokal: 1 = proses di HP seperti dulu (rife-2x.sh), bukan upload.
 # Dipakai kalau VPS mati / tidak ada internet. Default 0 (upload ke VPS).
 RIFE_LOCAL_FALLBACK=0
+
+# Wajib dicas dulu sebelum upload (1) atau boleh upload tanpa dicas (0).
+# Default 1 — upload 50-200 MB boros baterai. Set 0 buat tes cepat.
+RIFE_REQUIRE_CHARGING=1
