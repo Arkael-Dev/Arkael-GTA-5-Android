@@ -1,0 +1,6 @@
+id=arkael-rife-auto
+name=Arkael RIFE Auto
+version=v1.0
+versionCode=1
+author=Arkael
+description=Auto-interpolate recorded GTA clips 27fps -> 54fps with RIFE (offline, no Termux). Watches Movies/ and processes new recordings when charging and the game is not running.
