@@ -49,7 +49,7 @@ jobs:
           if readelf --dyn-syms libarkaelmenyoo.so | grep -q "__aarch64_"; then
             echo "outline atomics symbol found"; exit 1
           fi
-          grep -a -q "build 410" libarkaelmenyoo.so
+          grep -a -q "build 411" libarkaelmenyoo.so
           sha256sum libarkaelmenyoo.so
 
       - uses: actions/upload-artifact@v4
@@ -120,17 +120,17 @@ jobs:
             --key-pass env:KEYSTORE_PASSWORD \
             --v1-signing-enabled false --v2-signing-enabled false \
             --v3-signing-enabled true --v4-signing-enabled false \
-            --out Arkael-GTA-5-v410.apk repack.apk
+            --out Arkael-GTA-5-v411.apk repack.apk
           rm -f "$RUNNER_TEMP/keystore.jks"
-          "$BT/apksigner" verify --print-certs Arkael-GTA-5-v410.apk | tee certs.txt
+          "$BT/apksigner" verify --print-certs Arkael-GTA-5-v411.apk | tee certs.txt
           ACTUAL="$(grep -i 'certificate SHA-256 digest' certs.txt | head -1 | sed 's/.*: //' | tr -d ': ' | tr 'A-F' 'a-f')"
           echo "SHA-256 sertifikat: $ACTUAL"
           if [ "$ACTUAL" != "d7813a4ce5c557722189a2e02fec89fbd80803904338d39bb8994c4b180f67da" ]; then
             echo "SHA-256 sertifikat tidak sama dengan keystore arkael."
             exit 1
           fi
-          sha256sum Arkael-GTA-5-v410.apk
+          sha256sum Arkael-GTA-5-v411.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Arkael-GTA-5-v410
-          path: Arkael-GTA-5-v410*.apk
+          name: Arkael-GTA-5-v411
+          path: Arkael-GTA-5-v411*.apk
