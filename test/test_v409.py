@@ -1,0 +1,31 @@
+import zipfile, pathlib
+H=pathlib.Path.home()/"workspace/arkael-gta5"
+base=zipfile.ZipFile(pathlib.Path.home()/"workspace/your_files/Arkael-GTA-5-v408.apk")
+new=zipfile.ZipFile(pathlib.Path.home()/"workspace/your_files/Arkael-GTA-5-v409.apk")
+src=(H/"build-v409/native/arkael_menyoo.c").read_text()
+smali=(H/"build-v409/decode/smali_classes2/com/thegwchr/fuzzy/ArkaelModManager.smali").read_text()
+checks=[]
+def ck(n,ok): checks.append((n,bool(ok)))
+bn=[i.filename for i in base.infolist()]; nn=[i.filename for i in new.infolist()]
+ck("134 entry urutan sama v408", nn==bn and len(nn)==134)
+diff=[n for n in bn if base.read(n)!=new.read(n)]
+ck("diff tepat dex+classes2+so vs v408", diff==["classes2.dex","classes.dex","lib/arm64-v8a/libarkaelmenyoo.so"])
+dex=new.read("classes.dex")
+ck("dex label 409", dex.count(b"build 409")==1 and b"build 408" not in dex)
+ck("label native 409", src.count("build 409")==2)
+ck("smooth anim ease", "anim_base_f += ((float)start - anim_base_f) * 0.35f" in src and "anim_sel_f += ((float)sel - anim_sel_f) * 0.35f" in src)
+ck("snap ganti kategori/lompat jauh", "anim_cat != cur_cat" in src)
+ck("highlight meluncur", "(anim_sel_f - anim_base_f) * ROW_H" in src)
+ck("baris offset frac", "anim_frac * ROW_H" in src)
+ck("tap mapping tetap", "visible_base = start" in src)
+ck("density budget v408 utuh", "density budget ped=" in src and "SET_PED_POPULATION_BUDGET" in src)
+ck("tanpa maintainer spawn", "amb_ped" not in src and "GET_NTH_CLOSEST_VEHICLE_NODE" not in src)
+ck("wallride/NOS/Ghost utuh", "ghost wallride engage alasan=" in src and "nos_release_sparks" in src)
+ck("tanpa HUD GTA6/Press Nos", "draw_hud6" not in src and "Press Nos to activate" not in src)
+ck("impor full lebar", "cond_v409_wide" in smali and "Landroid/view/Window;->setLayout(II)V" in smali)
+ck("impor dim 0", "Landroid/view/Window;->setDimAmount(F)V" in smali)
+ck("scroll impor smooth", smali.count("setSmoothScrollingEnabled")>=2)
+so=new.read("lib/arm64-v8a/libarkaelmenyoo.so")
+ck("so label 409", b"build 409" in so)
+for n,ok in checks: print(("PASS " if ok else "FAIL ")+n)
+assert all(o for _,o in checks); print(f"ALL PASS {len(checks)} cek")
