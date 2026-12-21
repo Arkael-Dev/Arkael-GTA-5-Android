@@ -1,5 +1,5 @@
 import pathlib, re, sys
-B=pathlib.Path('/home/hatch/workspace/arkael-gta5/build-v410/decode')
+B=pathlib.Path('decode')
 targets=[
  ('smali_classes2/com/thegwchr/fuzzy/ArkaelModManager.smali',['btn','show','styleDialog']),
  ('smali_classes2/com/thegwchr/fuzzy/ArkaelGameBackup.smali',['addSection']),

@@ -1,10 +1,10 @@
 # Arkael GTA 5 Android — Source
 
-Source for **Arkael GTA 5 Android v1.2.0, build 410**
+Source for **Arkael GTA 5 Android v1.2.0, build 411**
 (package `com.arkael.gta5`).
 
 This repository contains the Arkael Trainer (Menyoo) native source
-and the build tools used for build 410. It does not contain the
+and the build tools used for build 411. It does not contain the
 game data, the base APK, signing keys, or third-party binaries.
 
 ## Contents
@@ -12,28 +12,19 @@ game data, the base APK, signing keys, or third-party binaries.
 - `native/arkael_menyoo.c` — Arkael Trainer native menu source
   (Ghost Rider mode, NOS flame colours, skin effects, density,
   wall ride, bodyguards, wardrobe, gamepad, and more)
-- `tools/patch.py` — smali theme patch script for the build
+- `tools/patch.py` — smali patch script for the build
 - `tools/repack.py` — APK repack script
 - `tools/audit_registers.py` — smali register audit
-- `test/test_v410.py` — build 410 host tests
-- `BUILD_NOTES.md` — build 410 notes and verification
-- `.github/workflows/build-apk.yml` — GitHub Actions build
+- `test/test_v411.py` — build 411 host tests
+- `BUILD_NOTES.md` — build 411 notes and verification
 
-## Build 410
+## Build 411
 
-- Mod Manager dark purple theme: primary backup button with
-  icon and process status, dark footer, clear statistics,
-  high-contrast folder path, strong dim, safe area
-- Smooth Menyoo scrolling, full-width Mod Manager (build 409)
-
-## GitHub Actions
-
-The workflow always builds and verifies the native library.
-The full APK job runs when a base APK URL is provided
-(workflow_dispatch input `base_apk_url` or repository
-variable `BASE_APK_URL`). Signing uses the optional secrets
-`SIGNING_KEY_PK8_B64` and `SIGNING_CERT_DER_B64`; without
-them the artifact is unsigned.
+- Fix force close when opening the Mod Manager / import mod menu
+  (build 410 theme footer block fell through to the exception
+  handler, failing class verification)
+- Dark purple Mod Manager theme from build 410 kept intact
+- Smooth Menyoo scrolling, full-width Mod Manager
 
 Status: host-verified, phone test pending at publish time.
 

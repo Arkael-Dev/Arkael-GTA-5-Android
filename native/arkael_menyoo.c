@@ -7519,7 +7519,7 @@ static void item_label(int cat, int idx, char *buf, u64 cap) {
         else if (idx == 5) s_copy(buf, cap, L(S_SET_NOSBTN));
         else if (idx == 6) s_copy(buf, cap, L(S_SET_KILLCAM));
         else if (idx == 7) s_copy(buf, cap, L(S_SET_CRASHCAM));
-        else s_copy(buf, cap, "Arkael GTA 5 v1.2.0 build 410");
+        else s_copy(buf, cap, "Arkael GTA 5 v1.2.0 build 411");
         return;
     }
 }
@@ -9216,7 +9216,7 @@ static void activate(int ped, int player) {
                      L(S_SET_CRASHCAM), onoff(t_crashcam));
         } else if (idx == 8) {
             snprintf(status_line, sizeof status_line, "%s",
-                     "Arkael GTA 5 v1.2.0 build 410");
+                     "Arkael GTA 5 v1.2.0 build 411");
         } else if (idx == 3) {
             menu_open = 0;
             pause_block_ticks = 30;      /* v361 */

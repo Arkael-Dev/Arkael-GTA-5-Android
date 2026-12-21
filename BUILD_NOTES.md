@@ -1,87 +1,58 @@
-# v410 Tema Mod Manager ungu gelap (basis v409)
-APK ~/workspace/your_files/Arkael-GTA-5-v410.apk
-SHA-256 9b10c29ab91464ee6e9a98bf2c17ec7f05dd9011cb7d2f09ba3e8527736ddfbe
-package com.arkael.gta5 1.2.0 (120), label build 410.
-Basis v409 bed1078ae1bc6d7c27aa192575725b9be15d19c1c5ce57ef43f56e7a099a191d
-(user 21 Dec 2026 21:51 WIB: brief tema dialog
-Mod Manager, fungsi jangan diubah; repo GitHub
-dibuat Actions workflows build APK).
+# v411 Fix force close menu import mod (basis v410)
+APK ~/workspace/your_files/Arkael-GTA-5-v411.apk
+SHA-256 576098c584daf1873e5c0ed7b5c030cadd3bf618da935734aea857b72969b831
+package com.arkael.gta5 1.2.0 (120), label build 411.
+Basis v410 9b10c29ab91464ee6e9a98bf2c17ec7f05dd9011cb7d2f09ba3e8527736ddfbe
+(user 21 Dec 2026 22:45 WIB: force close mau buka
+menu import mod v410).
 
-## Tema ini saja (fungsi tidak berubah)
+## Penyebab (terbukti kode)
+Blok footer tema v410 di ArkaelModManager.styleDialog
+disisipkan sesudah "goto :goto_0", jadi tidak
+terjangkau, lalu jatuh (fallthrough) ke
+:catchall_0 move-exception p0. move-exception yang
+bisa dicapai fallthrough membuat class
+ArkaelModManager gagal verifikasi (VerifyError),
+force close saat menu import mod / Mod Manager
+dibuka. v409 sebelum tema membuka Mod Manager normal
+(screenshot user 21:41 WIB).
+
+## Fix ini saja
 Menu: Settings > Launcher & Mod > Mod Manager Arkael.
-1. Tombol Backup Data Game Sekarang: primary solid
-   ungu #8B5CF6, ikon save bawaan Android, status
-   Memproses backup... lalu Backup selesai / Backup
-   gagal, coba lagi. Deskripsi diringkas 2-3 baris,
-   teks sekunder #C4B5FD. Restore outline ungu,
-   Hapus Backup aksen merah lembut.
-2. Footer: panel tombol dialog digelapkan #0B0618
-   (bidang abu-abu hilang), Tutup outline ungu teks
-   putih terbaca, gaya sama tombol lain.
-3. Statistik jelas dua baris: N mod DLC terpasang /
-   Aktif: X | Nonaktif: Y. Registry: Mod tercatat
-   dari import: N import, Graphics/Replacement/
-   Add-on/Lainnya berlabel, deskripsi ringkas,
-   HAPUS SEMUA MOD merah lembut.
-4. Path folder baris sendiri, #C4B5FD 11sp,
-   single line ellipsis.
-5. Pasang Mod primary solid ungu, Hapus merah
-   lembut, tombol lain outline ungu (sudah).
-6. Dim 0.85 + FLAG_DIM_BEHIND (v409 dim 0, latar
-   bocor), decor padding safe area 12x18dp.
-Latar dialog #140B2E sudut membulat (sudah),
-aksen #A855F7/#A78BFA. Tidak ada kotak putih/abu
-di tombol backup/restore/hapus lagi.
-
-Sudah ada semua v409: Menyoo smooth, Mod Manager
-full lebar, density budget, wall ride, NOS pendek
-+ percikan + Warna NOS, Ghost Rider, anti-FC,
-tanpa HUD GTA 6. Diff vs v409 tepat 3 entry:
-classes.dex label 410, classes2.dex 253548 ->
-254224, libarkaelmenyoo.so label 410 (ukuran sama
-304824), 134 entry urutan sama.
-
-## GitHub Actions
-Repo Arkael-Dev/Arkael-GTA-5-Android source v410.
-Workflow .github/workflows/build-apk.yml disiapkan
-di source-github-v410/ + workflow-build-apk.txt:
-job native selalu jalan (compile + verifikasi .so),
-job apk jalan bila BASE_APK_URL diisi (download
-base APK, apktool decode, patch tema, repack,
-sign dari secret bila ada, upload artifact APK).
-GitHub App tidak bisa edit .github/workflows/*
-lewat API (403), file workflow harus dipasang
-user lewat GitHub web / Termux git. Workflow
-belum pernah jalan, belum terbukti.
+Footer panel gelap dijalankan sesudah loop tombol
+dialog selesai (:cond_2), return-void sebelum
+:catchall_0, catchall terpisah move-exception +
+return. instance-of View sebelum check-cast parent.
+Tema ungu v410 dan semua fungsi utuh: Menyoo smooth,
+Mod Manager full lebar, density budget, wall ride,
+NOS pendek + percikan + Warna NOS, Ghost Rider,
+anti-FC, tanpa HUD GTA 6.
+Diff vs v410 tepat 3 entry: classes.dex label 411,
+classes2.dex 254224 -> 254232, libarkaelmenyoo.so
+label 411 (ukuran sama 304824), 134 entry urutan sama.
 
 ## Verifikasi host
-test/test_v410.py ALL PASS 22 cek.
+test/test_v411.py ALL PASS 14 cek (termasuk urutan
+footer sesudah loop dan return sebelum catchall).
 audit_registers.py: 900 invoke, 11 error lama yang
-sama persis di v409 (reuse register antar cabang,
-bukan dari patch ini), tidak ada error baru.
+sama persis di v409/v410 (reuse register antar
+cabang), tidak ada error baru.
 Native clang --target=aarch64-linux-android
 -mno-outline-atomics -nostdlib -shared -fPIC -Os
 (gerbang v312), ekspor tepat 3, NEEDED
-liblog/libdl/libc, tanpa simbol outline-atomics,
-no version info.
+liblog/libdl/libc, tanpa simbol outline-atomics.
 Apktool 3.0.3 build smali OK; zipalign -c -p 4 OK,
 unzip -t OK, apksigner verify OK v3 saja cert
-ce3d8eb2 sama v409, aapt2 120/1.2.0.
+ce3d8eb2 sama v410, aapt2 120/1.2.0.
 
 ## Status: SEBAGIAN, belum uji HP
 Tidak diklaim fix. Checklist tes user:
-[ ] Label 410
-[ ] Mod Manager: tombol Backup ungu solid + ikon,
-    tidak ada kotak putih/abu
-[ ] Backup jalan: status Memproses lalu selesai/
-    gagal, fungsi sama seperti sebelumnya
-[ ] Footer gelap, Tutup terbaca, tidak ada bidang
-    abu-abu
-[ ] Statistik + path folder terbaca jelas
-[ ] Latar belakang tidak bocor, dialog aman dari
-    status/navigation bar (landscape)
+[ ] Label 411
+[ ] Buka menu import mod / Mod Manager tidak
+    force close
+[ ] Tema ungu: Backup primary + ikon, footer gelap
+    Tutup terbaca, statistik + path jelas
 [ ] Pasang Mod/Hapus/ON/OFF/Riwayat/Pulihkan jalan
 [ ] Menyoo smooth, density/NOS/Ghost Rider utuh
 [ ] Tidak force close pindah app lalu kembali
-[ ] Workflow GitHub terpasang + run pertama hijau
 Credit: STT/HO NG, D4 Trainer GPL-3.0, Arkael Project.

@@ -1,17 +1,17 @@
 import os, zipfile, zlib, struct, binascii, hashlib, pathlib
 H = pathlib.Path.home() / "workspace/arkael-gta5"
-base = pathlib.Path(os.environ.get("ARKAEL_BASE_APK", pathlib.Path.home() / "workspace/your_files/Arkael-GTA-5-v409.apk"))
-out = pathlib.Path(os.environ.get("ARKAEL_OUT_APK", H / "build-v410/repack.apk"))
+base = pathlib.Path(os.environ.get("ARKAEL_BASE_APK", pathlib.Path.home() / "workspace/your_files/Arkael-GTA-5-v410.apk"))
+out = pathlib.Path(os.environ.get("ARKAEL_OUT_APK", H / "build-v411/repack.apk"))
 z = zipfile.ZipFile(base)
 dex = bytearray(z.read('classes.dex'))
-assert dex.count(b'build 409') == 1, dex.count(b'build 409')
-dex = bytearray(bytes(dex).replace(b'build 409', b'build 410'))
+assert dex.count(b'build 410') == 1, dex.count(b'build 410')
+dex = bytearray(bytes(dex).replace(b'build 410', b'build 411'))
 dex[12:32] = hashlib.sha1(bytes(dex[32:])).digest()
 struct.pack_into('<I', dex, 8, zlib.adler32(bytes(dex[12:])) & 0xffffffff)
-pathlib.Path(os.environ.get("ARKAEL_CLASSES_DEX", H / "build-v410/classes.dex")).write_bytes(bytes(dex))
+pathlib.Path(os.environ.get("ARKAEL_CLASSES_DEX", H / "build-v411/classes.dex")).write_bytes(bytes(dex))
 repl = {'classes.dex': bytes(dex),
-        'classes2.dex': pathlib.Path(os.environ.get("ARKAEL_CLASSES2_DEX", H / "build-v410/classes2.dex")).read_bytes(),
-        'lib/arm64-v8a/libarkaelmenyoo.so': pathlib.Path(os.environ.get("ARKAEL_NATIVE_SO", H / "build-v410/native/libarkaelmenyoo.so")).read_bytes()}
+        'classes2.dex': pathlib.Path(os.environ.get("ARKAEL_CLASSES2_DEX", H / "build-v411/classes2.dex")).read_bytes(),
+        'lib/arm64-v8a/libarkaelmenyoo.so': pathlib.Path(os.environ.get("ARKAEL_NATIVE_SO", H / "build-v411/native/libarkaelmenyoo.so")).read_bytes()}
 entries = [(i.filename, i.compress_type, i.external_attr,
             repl.get(i.filename, z.read(i.filename)))
            for i in z.infolist()]
