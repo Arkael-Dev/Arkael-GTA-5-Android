@@ -1,157 +1,425 @@
-import pathlib
+import os, pathlib
 H = pathlib.Path.home() / "workspace/arkael-gta5"
-p = H / "build-v409/native/arkael_menyoo.c"
-s = p.read_text()
-def rep(a, b, n=1):
-    global s
-    assert s.count(a) == n, (a[:140], s.count(a))
-    s = s.replace(a, b)
+B = pathlib.Path(os.environ.get("ARKAEL_BUILD_DIR", H / "build-v410"))
+F = pathlib.Path(os.environ.get(
+    "ARKAEL_SMALI_DIR",
+    B / "decode/smali_classes2/com/thegwchr/fuzzy"))
 
-rep("build 408", "build 409", 2)
+# Native: label saja, isi v409 utuh.
+p = pathlib.Path(os.environ.get(
+    "ARKAEL_NATIVE_C", B / "native/arkael_menyoo.c"))
+if p.exists():
+    s = p.read_text()
+    assert s.count("build 409") + s.count("build 410") == 2
+    p.write_text(s.replace("build 409", "build 410"))
 
-# v409 (user 21 Dec 2026 21:21: perbaiki Menyoo biar
-# smooth, fix impor menu kaku pakai seperti mode
-# setting biasa lebar gak usah menu kedua; v408 bagus).
-# Menyoo: scroll + highlight dianimasikan (ease per
-# frame) bukan lompat per baris. Logika sel/scroll_base/
-# tap tidak berubah, hanya posisi gambar yang meluncur.
-rep("""static void draw_menu(void) {
-    int count = item_count(cur_cat);""",
-"""/* v409 smooth scroll: posisi gambar meluncur ke target
-   (scroll_base/sel) dengan ease per frame. */
-static float anim_base_f, anim_sel_f;
-static int anim_cat = -999, anim_init;
-static void draw_menu(void) {
-    int count = item_count(cur_cat);""")
+def patch(name, pairs):
+    q = F / name
+    t = q.read_text()
+    for a, b in pairs:
+        assert t.count(a) == 1, (name, a[:120], t.count(a))
+        t = t.replace(a, b)
+    q.write_text(t)
+    print("patched", name, len(pairs))
 
-rep("""    scroll_base = scroll_window(scroll_base, sel, count);
-    int start = scroll_base;
-    visible_base = start;    /* touch tap row = visible_base + row */""",
-"""    scroll_base = scroll_window(scroll_base, sel, count);
-    int start = scroll_base;
-    visible_base = start;    /* touch tap row = visible_base + row */
-    if (!anim_init || anim_cat != cur_cat ||
-        anim_base_f - start > VISIBLE_ROWS ||
-        start - anim_base_f > VISIBLE_ROWS ||
-        anim_sel_f - sel > VISIBLE_ROWS ||
-        sel - anim_sel_f > VISIBLE_ROWS) {
-        anim_base_f = (float)start;
-        anim_sel_f = (float)sel;
-        anim_cat = cur_cat;
-        anim_init = 1;
-    } else {
-        anim_base_f += ((float)start - anim_base_f) * 0.35f;
-        anim_sel_f += ((float)sel - anim_sel_f) * 0.35f;
-        if (anim_base_f - start < 0.01f &&
-            start - anim_base_f < 0.01f)
-            anim_base_f = (float)start;
-        if (anim_sel_f - sel < 0.01f &&
-            sel - anim_sel_f < 0.01f)
-            anim_sel_f = (float)sel;
-    }
-    int anim_first = (int)anim_base_f;
-    float anim_frac = anim_base_f - (float)anim_first;""")
+# Warna brief: bg #140B2E (sudah), aksen #A855F7 (sudah),
+# primary #8B5CF6=-0x74a30a, aksen muda #A78BFA=-0x587b06,
+# teks sekunder #C4B5FD=-0x3b4a03, merah lembut
+# #F87171=-0x78f8f, teks merah #FCA5A5=-0x35a5b.
 
-# Header digambar SESUDAH baris supaya baris yang sedang
-# meluncur tertutup header/footer, tidak bocor keluar.
-header = """    /* header: theme titlebox, centred title font 7 + subtitle */
-    draw_rect(mx, mtop + HEAD_H * 0.5f, MENU_W, HEAD_H,
-              th->hr, th->hg, th->hb, 250);
-    int tlen = 0;
-    while (title[tlen]) tlen++;
-    float tscale, ty;
-    if (tlen <= 14)      { tscale = 0.75f; ty = 0.016f; }
-    else if (tlen <= 18) { tscale = 0.62f; ty = 0.022f; }
-    else if (tlen <= 22) { tscale = 0.51f; ty = 0.027f; }
-    else                 { tscale = 0.40f; ty = 0.031f; }
-    /* v335 (HO NG: layout not Menyoo): same layout/function,
-       only the header writing differs -- root reads
-       "Arkael Trainer" in the script font (1), categories
-       keep font 7. */
-    draw_text2c(title, mx, mtop + ty * L_S, tscale * L_S,
-                cur_cat < 0 ? 1 : 7, 1, th->tr, th->tg, th->tb);
-    /* Subtitle line shows the last action status (drawn, not only
-       logged) so a toggle left ON is visible on screen; before any
-       action it keeps the open/close hint. */
-    draw_text2c(status_line[0] ? status_line : L(S_ST_HINT), mx,
-                mtop + 0.0595f * L_S, 0.25f * L_S, 0, 1,
-                th->tr, th->tg, th->tb);
-"""
-rep(header, "    const char *title = cur_cat < 0 ? \"Arkael Trainer\" : cat_title(cur_cat);\n")
+# --- ArkaelModManager: statistik jelas, path kontras+ellipsis,
+# Pasang Mod primary, Hapus merah lembut, footer tanpa abu,
+# dim kuat + safe area.
+patch("ArkaelModManager.smali", [
+    # statistik dua baris jelas
+    ('const-string v14, " mod DLC terpasang  |  "',
+     'const-string v14, " mod DLC terpasang\\nAktif: "'),
+    ('const-string v5, " aktif  |  "',
+     'const-string v5, "  |  Nonaktif: "'),
+    ('const-string v5, " nonaktif"',
+     'const-string v5, ""'),
+    # path: baris sendiri sudah, kontras naik + 11sp + ellipsis
+    ("""    const/high16 v13, 0x41200000    # 10.0f
 
-rep("""    for (int i = 0; i < rows; i++) {
-        int idx = start + i;
-        float y = body_top + ROW_H * i;
-        if (idx == sel)
-            draw_rect(mx, y + ROW_H * 0.5f, MENU_W, ROW_H,
-                      th->lr, th->lg, th->lb, 211);""",
-"""    /* highlight meluncur mengikuti anim_sel_f */
-    draw_rect(mx, body_top +
-              (anim_sel_f - anim_base_f) * ROW_H + ROW_H * 0.5f,
-              MENU_W, ROW_H, th->lr, th->lg, th->lb, 211);
-    for (int i = 0; i <= rows; i++) {
-        int idx = anim_first + i;
-        if (idx < 0 || idx >= count) continue;
-        float y = body_top + ROW_H * i - anim_frac * ROW_H;""")
+    const v14, -0x718048
 
-rep("""    /* footer: titlebox again, count right, arrows if scrollable */""",
-header + """    /* footer: titlebox again, count right, arrows if scrollable */""")
+    invoke-static {v6, v2, v13, v14, v12}, Lcom/thegwchr/fuzzy/ArkaelModManager;->text(Landroid/app/Activity;Ljava/lang/String;FIZ)Landroid/widget/TextView;
 
-p.write_text(s)
+    move-result-object v2
 
-# Smali: Mod Manager (menu impor) full lebar seperti
-# Settings, bukan dialog kecil menu kedua di atasnya.
-q = (H / "build-v409/decode/smali_classes2/com/thegwchr"
-     "/fuzzy/ArkaelModManager.smali")
-t = q.read_text()
-def reps(a, b, n=1):
-    global t
-    assert t.count(a) == n, (a[:140], t.count(a))
-    t = t.replace(a, b)
+    invoke-virtual {v10, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V""",
+     """    const/high16 v13, 0x41300000    # 11.0f
 
-# show(): sesudah styleDialog, window MATCH_PARENT x
-# MATCH_PARENT + dim 0, jadi lebar penuh seperti
-# Settings biasa dan menu di belakang tidak kelihatan.
-reps("""    invoke-static {v6, v0}, Lcom/thegwchr/fuzzy/ArkaelModManager;->styleDialog(Landroid/app/Activity;Landroid/app/AlertDialog;)V
+    const v14, -0x3b4a03
 
-    .line 892
-    return-void
-.end method""",
-"""    invoke-static {v6, v0}, Lcom/thegwchr/fuzzy/ArkaelModManager;->styleDialog(Landroid/app/Activity;Landroid/app/AlertDialog;)V
+    invoke-static {v6, v2, v13, v14, v12}, Lcom/thegwchr/fuzzy/ArkaelModManager;->text(Landroid/app/Activity;Ljava/lang/String;FIZ)Landroid/widget/TextView;
 
-    invoke-virtual {v0}, Landroid/app/AlertDialog;->getWindow()Landroid/view/Window;
+    move-result-object v2
 
-    move-result-object v1
+    const/4 v13, 0x1
 
-    if-eqz v1, :cond_v409_wide
+    invoke-virtual {v2, v13}, Landroid/widget/TextView;->setSingleLine(Z)V
 
-    const/4 v2, -0x1
+    sget-object v13, Landroid/text/TextUtils$TruncateAt;->END:Landroid/text/TextUtils$TruncateAt;
 
-    invoke-virtual {v1, v2, v2}, Landroid/view/Window;->setLayout(II)V
+    invoke-virtual {v2, v13}, Landroid/widget/TextView;->setEllipsize(Landroid/text/TextUtils$TruncateAt;)V
 
-    const/4 v2, 0x0
+    invoke-virtual {v10, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V"""),
+    # Pasang Mod = primary solid ungu
+    ("""    invoke-static {v6, v0}, Lcom/thegwchr/fuzzy/ArkaelModManager;->btn(Landroid/app/Activity;Ljava/lang/String;)Landroid/widget/Button;
+
+    move-result-object v15
+""",
+     """    invoke-static {v6, v0}, Lcom/thegwchr/fuzzy/ArkaelModManager;->btn(Landroid/app/Activity;Ljava/lang/String;)Landroid/widget/Button;
+
+    move-result-object v15
+
+    const v0, -0x74a30a
+
+    const v12, -0x587b06
+
+    const/high16 v3, 0x41400000    # 12.0f
+
+    invoke-static {v6, v0, v12, v3}, Lcom/thegwchr/fuzzy/ArkaelModManager;->glass(Landroid/app/Activity;IIF)Landroid/graphics/drawable/GradientDrawable;
+
+    move-result-object v0
+
+    invoke-virtual {v15, v0}, Landroid/widget/Button;->setBackground(Landroid/graphics/drawable/Drawable;)V
+"""),
+    # Hapus = aksen merah lembut
+    ("""    const-string v0, "Hapus"
+
+    invoke-static {v6, v0}, Lcom/thegwchr/fuzzy/ArkaelModManager;->btn(Landroid/app/Activity;Ljava/lang/String;)Landroid/widget/Button;
+
+    move-result-object v14
+""",
+     """    const-string v0, "Hapus"
+
+    invoke-static {v6, v0}, Lcom/thegwchr/fuzzy/ArkaelModManager;->btn(Landroid/app/Activity;Ljava/lang/String;)Landroid/widget/Button;
+
+    move-result-object v14
+
+    const v0, -0x66d5ebb0
+
+    const v12, -0x78f8f
+
+    const/high16 v3, 0x41400000    # 12.0f
+
+    invoke-static {v6, v0, v12, v3}, Lcom/thegwchr/fuzzy/ArkaelModManager;->glass(Landroid/app/Activity;IIF)Landroid/graphics/drawable/GradientDrawable;
+
+    move-result-object v0
+
+    invoke-virtual {v14, v0}, Landroid/widget/Button;->setBackground(Landroid/graphics/drawable/Drawable;)V
+
+    const v0, -0x35a5b
+
+    invoke-virtual {v14, v0}, Landroid/widget/Button;->setTextColor(I)V
+"""),
+    # dim kuat (v409 dim 0 bikin latar bocor)
+    ("""    const/4 v2, 0x0
 
     invoke-virtual {v1, v2}, Landroid/view/Window;->setDimAmount(F)V
 
-    :cond_v409_wide
-    .line 892
+    :cond_v409_wide""",
+     """    const v2, 0x3f59999a    # 0.85f
+
+    invoke-virtual {v1, v2}, Landroid/view/Window;->setDimAmount(F)V
+
+    const/4 v2, 0x2
+
+    invoke-virtual {v1, v2}, Landroid/view/Window;->addFlags(I)V
+
+    :cond_v409_wide"""),
+    # styleDialog: footer panel gelap (bukan abu) + safe area
+    ("""    invoke-virtual {v0, v2}, Landroid/view/Window;->setBackgroundDrawable(Landroid/graphics/drawable/Drawable;)V
+
+    .line 644
+    :cond_0""",
+     """    invoke-virtual {v0, v2}, Landroid/view/Window;->setBackgroundDrawable(Landroid/graphics/drawable/Drawable;)V
+
+    const v2, 0x3f59999a    # 0.85f
+
+    invoke-virtual {v0, v2}, Landroid/view/Window;->setDimAmount(F)V
+
+    const/4 v2, 0x2
+
+    invoke-virtual {v0, v2}, Landroid/view/Window;->addFlags(I)V
+
+    invoke-virtual {v0}, Landroid/view/Window;->getDecorView()Landroid/view/View;
+
+    move-result-object v2
+
+    const/high16 v3, 0x41900000    # 18.0f
+
+    invoke-static {p0, v3}, Lcom/thegwchr/fuzzy/ArkaelModManager;->dp(Landroid/app/Activity;F)I
+
+    move-result v3
+
+    const/high16 v6, 0x41400000    # 12.0f
+
+    invoke-static {p0, v6}, Lcom/thegwchr/fuzzy/ArkaelModManager;->dp(Landroid/app/Activity;F)I
+
+    move-result v6
+
+    invoke-virtual {v2, v6, v3, v6, v3}, Landroid/view/View;->setPadding(IIII)V
+
+    .line 644
+    :cond_0"""),
+    # sesudah loop tombol dialog: panel footer digelapkan
+    ("""    .line 655
+    :catchall_0
+    move-exception p0
+
+    :cond_2
+    nop
+
+    .line 656
     return-void
-.end method""")
+.end method
 
-# Scroll daftar mod + toolbar smooth (tidak kaku).
-reps("""    invoke-virtual {v11, v12}, Landroid/widget/HorizontalScrollView;->setHorizontalScrollBarEnabled(Z)V""",
-"""    invoke-virtual {v11, v12}, Landroid/widget/HorizontalScrollView;->setHorizontalScrollBarEnabled(Z)V
+.method static text(""",
+     """    const/4 v0, -0x2
 
-    const/4 v12, 0x1
+    invoke-virtual {p1, v0}, Landroid/app/AlertDialog;->getButton(I)Landroid/widget/Button;
 
-    invoke-virtual {v11, v12}, Landroid/widget/HorizontalScrollView;->setSmoothScrollingEnabled(Z)V
+    move-result-object v0
 
-    const/4 v12, 0x0""")
+    if-eqz v0, :cond_v410_footer
 
-reps("""    invoke-virtual {v1, v11}, Landroid/widget/ScrollView;->addView(Landroid/view/View;)V""",
-"""    invoke-virtual {v1, v11}, Landroid/widget/ScrollView;->addView(Landroid/view/View;)V
+    invoke-virtual {v0}, Landroid/widget/Button;->getParent()Landroid/view/ViewParent;
 
-    invoke-virtual {v1, v0}, Landroid/widget/ScrollView;->setSmoothScrollingEnabled(Z)V""")
+    move-result-object v0
 
-q.write_text(t)
+    if-eqz v0, :cond_v410_footer
+
+    check-cast v0, Landroid/view/View;
+
+    const v1, -0xf4f9e8
+
+    invoke-virtual {v0, v1}, Landroid/view/View;->setBackgroundColor(I)V
+
+    :cond_v410_footer
+    .line 655
+    :catchall_0
+    move-exception p0
+
+    :cond_2
+    nop
+
+    .line 656
+    return-void
+.end method
+
+.method static text("""),
+])
+
+# --- ArkaelGameBackup: desc ringkas, tombol backup primary +
+# ikon + status, Restore outline, Hapus Backup merah lembut.
+patch("ArkaelGameBackup.smali", [
+    ('const-string v1, "Backup Data Game (sebelum pasang mod)\\nBackup folder mods + staging + dlcpacks + file .rpf yang diubah mod. Restore mengembalikan keadaan persis saat backup dibuat. Backup memakai hardlink, jadi tidak makan ruang dobel."',
+     'const-string v1, "Backup Data Game\\nSimpan mods, staging, dlcpacks, dan file .rpf yang diubah mod (hardlink, tidak makan ruang dobel). Restore mengembalikan keadaan saat backup dibuat."'),
+    ("""    const/4 v1, -0x1
+
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTextColor(I)V
+
+    .line 63
+    const/high16 v2, 0x41500000    # 13.0f""",
+     """    const v1, -0x3b4a03
+
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTextColor(I)V
+
+    .line 63
+    const/high16 v2, 0x41400000    # 12.0f"""),
+    # tombol backup: btn() bertema + primary solid + ikon save
+    ("""    new-instance v0, Landroid/widget/Button;
+
+    invoke-direct {v0, p0}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
+
+    .line 68
+    const-string v2, "Backup Data Game Sekarang"
+
+    invoke-virtual {v0, v2}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
+""",
+     """    const-string v2, "Backup Data Game Sekarang"
+
+    invoke-static {p0, v2}, Lcom/thegwchr/fuzzy/ArkaelModManager;->btn(Landroid/app/Activity;Ljava/lang/String;)Landroid/widget/Button;
+
+    move-result-object v0
+
+    const v2, -0x74a30a
+
+    const v5, -0x587b06
+
+    const/high16 v6, 0x41400000    # 12.0f
+
+    invoke-static {p0, v2, v5, v6}, Lcom/thegwchr/fuzzy/ArkaelModManager;->glass(Landroid/app/Activity;IIF)Landroid/graphics/drawable/GradientDrawable;
+
+    move-result-object v2
+
+    invoke-virtual {v0, v2}, Landroid/widget/Button;->setBackground(Landroid/graphics/drawable/Drawable;)V
+
+    const/high16 v2, 0x41500000    # 13.0f
+
+    invoke-virtual {v0, v2}, Landroid/widget/Button;->setTextSize(F)V
+
+    const v2, 0x108004e
+
+    const/4 v5, 0x0
+
+    invoke-virtual {v0, v2, v5, v5, v5}, Landroid/widget/Button;->setCompoundDrawablesWithIntrinsicBounds(IIII)V
+
+    const/high16 v2, 0x41000000    # 8.0f
+
+    invoke-static {p0, v2}, Lcom/thegwchr/fuzzy/ArkaelModManager;->dp(Landroid/app/Activity;F)I
+
+    move-result v2
+
+    invoke-virtual {v0, v2}, Landroid/widget/Button;->setCompoundDrawablePadding(I)V
+"""),
+    ('const-string p0, "Belum ada backup data game. Buat backup dulu sebelum pasang mod, biar bisa restore kalau gagal."',
+     'const-string p0, "Belum ada backup. Buat backup dulu sebelum pasang mod."'),
+    ("""    const p0, -0x333334
+
+    invoke-virtual {v0, p0}, Landroid/widget/TextView;->setTextColor(I)V""",
+     """    const p0, -0x3b4a03
+
+    invoke-virtual {v0, p0}, Landroid/widget/TextView;->setTextColor(I)V"""),
+    # Restore: outline bertema (btn)
+    ("""    new-instance v2, Landroid/widget/Button;
+
+    invoke-direct {v2, p0}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
+
+    .line 113""",
+     """    const-string v2, ""
+
+    invoke-static {p0, v2}, Lcom/thegwchr/fuzzy/ArkaelModManager;->btn(Landroid/app/Activity;Ljava/lang/String;)Landroid/widget/Button;
+
+    move-result-object v2
+
+    .line 113"""),
+    # Hapus Backup: btn + merah lembut
+    ("""    new-instance v2, Landroid/widget/Button;
+
+    invoke-direct {v2, p0}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
+
+    .line 135""",
+     """    const-string v2, ""
+
+    invoke-static {p0, v2}, Lcom/thegwchr/fuzzy/ArkaelModManager;->btn(Landroid/app/Activity;Ljava/lang/String;)Landroid/widget/Button;
+
+    move-result-object v2
+
+    const v5, -0x35a5b
+
+    invoke-virtual {v2, v5}, Landroid/widget/Button;->setTextColor(I)V
+
+    .line 135"""),
+])
+
+# Status proses backup: klik -> "Memproses backup...",
+# selesai/gagal di $4$1 (hanya tombol yang sedang memproses).
+patch("ArkaelGameBackup$1.smali", [
+    ("""    iget-object p1, p0, Lcom/thegwchr/fuzzy/ArkaelGameBackup$1;->val$create:Landroid/widget/Button;
+
+    const/4 v0, 0x0
+
+    invoke-virtual {p1, v0}, Landroid/widget/Button;->setEnabled(Z)V""",
+     """    iget-object p1, p0, Lcom/thegwchr/fuzzy/ArkaelGameBackup$1;->val$create:Landroid/widget/Button;
+
+    const/4 v0, 0x0
+
+    invoke-virtual {p1, v0}, Landroid/widget/Button;->setEnabled(Z)V
+
+    const-string v0, "Memproses backup..."
+
+    invoke-virtual {p1, v0}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V"""),
+])
+
+patch("ArkaelGameBackup$4$1.smali", [
+    ("""    invoke-virtual {v0, v2}, Landroid/widget/Button;->setEnabled(Z)V
+
+    .line 182
+    :cond_0
+    return-void""",
+     """    invoke-virtual {v0, v2}, Landroid/widget/Button;->setEnabled(Z)V
+
+    invoke-virtual {v0}, Landroid/widget/Button;->getText()Ljava/lang/CharSequence;
+
+    move-result-object v2
+
+    invoke-virtual {v2}, Ljava/lang/Object;->toString()Ljava/lang/String;
+
+    move-result-object v2
+
+    const-string v1, "Memproses"
+
+    invoke-virtual {v2, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v2
+
+    if-eqz v2, :cond_0
+
+    iget-object v1, p0, Lcom/thegwchr/fuzzy/ArkaelGameBackup$4$1;->val$m:Ljava/lang/String;
+
+    const-string v2, "selesai"
+
+    invoke-virtual {v1, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_v410_gagal
+
+    const-string v1, "Backup selesai"
+
+    goto :goto_v410_status
+
+    :cond_v410_gagal
+    const-string v1, "Backup gagal, coba lagi"
+
+    :goto_v410_status
+    invoke-virtual {v0, v1}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
+
+    .line 182
+    :cond_0
+    return-void"""),
+])
+
+# --- ArkaelModRegistry: statistik jelas + desc ringkas +
+# HAPUS SEMUA MOD merah lembut.
+patch("ArkaelModRegistry.smali", [
+    ('const-string v11, "Hapus Mod Terpasang ("',
+     'const-string v11, "Mod tercatat dari import: "'),
+    ('const-string v11, " tercatat)\\nGraphics "',
+     'const-string v11, " import\\nGraphics: "'),
+    ('const-string v10, " | Replacement "',
+     'const-string v10, "  |  Replacement: "'),
+    ('const-string v7, " | Add-on "',
+     'const-string v7, "  |  Add-on: "'),
+    ('const-string v7, " | Lainnya "',
+     'const-string v7, "  |  Lainnya: "'),
+    ('const-string v7, "\\nSemua import dicatat di sini termasuk .oiv langsung ke RPF. Hapus Mod + Restore Backup menghapus file mod dan mengembalikan file lama dari backup sebelum import."',
+     'const-string v7, "\\nTermasuk .oiv ke RPF. Hapus + Restore Backup mengembalikan file lama sebelum import."'),
+    ("""    const-string v6, "HAPUS SEMUA MOD"
+
+    invoke-virtual {v5, v6}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V""",
+     """    const-string v6, "HAPUS SEMUA MOD"
+
+    invoke-virtual {v5, v6}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
+
+    const v6, -0x35a5b
+
+    invoke-virtual {v5, v6}, Landroid/widget/Button;->setTextColor(I)V
+
+    const v6, -0x66d5ebb0
+
+    const v7, -0x78f8f
+
+    const/high16 v8, 0x41400000    # 12.0f
+
+    invoke-static {v0, v6, v7, v8}, Lcom/thegwchr/fuzzy/ArkaelModManager;->glass(Landroid/app/Activity;IIF)Landroid/graphics/drawable/GradientDrawable;
+
+    move-result-object v6
+
+    invoke-virtual {v5, v6}, Landroid/widget/Button;->setBackground(Landroid/graphics/drawable/Drawable;)V"""),
+])
 print("patched ok")

@@ -1,9 +1,11 @@
 import pathlib, re, sys
-B=pathlib.Path('decode')
+B=pathlib.Path('/home/hatch/workspace/arkael-gta5/build-v410/decode')
 targets=[
- ('smali/com/thegwchr/fuzzy/LauncherActivity.smali',['showModTypePickerDialog','makeImportCardBtn']),
- ('smali_classes2/com/thegwchr/fuzzy/ArkaelModManager.smali',['btn','showInstallChoice','show']),
- ('smali_classes2/com/thegwchr/fuzzy/ArkaelModManager$34.smali',['<init>','onClick']),
+ ('smali_classes2/com/thegwchr/fuzzy/ArkaelModManager.smali',['btn','show','styleDialog']),
+ ('smali_classes2/com/thegwchr/fuzzy/ArkaelGameBackup.smali',['addSection']),
+ ('smali_classes2/com/thegwchr/fuzzy/ArkaelGameBackup$1.smali',['onClick']),
+ ('smali_classes2/com/thegwchr/fuzzy/ArkaelGameBackup$4$1.smali',['run']),
+ ('smali_classes2/com/thegwchr/fuzzy/ArkaelModRegistry.smali',['addSection']),
 ]
 def params(desc):
     inside=desc[desc.index('(')+1:desc.index(')')]
