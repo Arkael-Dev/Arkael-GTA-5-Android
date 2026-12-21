@@ -1,6 +1,0 @@
-id=arkael-rife-auto
-name=Arkael RIFE Auto
-version=v1.1.1
-versionCode=3
-author=Arkael
-description=Auto-interpolate recorded GTA clips 27fps -> 54fps with RIFE on your private VPS (upload otomatis, hasil diunduh balik). Watches ScreenRecords + ArkaelManager, uploads when charging, game closed, and on WiFi. Local processing kept as opt-in fallback.
